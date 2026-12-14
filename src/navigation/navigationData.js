@@ -326,6 +326,13 @@ export const navigationData = [
         description: "Manage and track returns of sampling",
         icon: "Restaurant",
       },
+      {
+        id: 9,
+        name: "Import",
+        path: "/sales-management/import",
+        description: "Import beginning balances from an Excel file",
+        icon: "PostAdd",
+      },
     ],
   },
   // {

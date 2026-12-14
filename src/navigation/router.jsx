@@ -24,6 +24,7 @@ import AdvancePayment from "../pages/sales-management/AdvancePayment";
 import Clearing from "../pages/sales-management/Clearing";
 import PaymentTransaction from "../pages/sales-management/PaymentTransaction";
 import SpecialDiscount from "../pages/sales-management/SpecialDiscount";
+import Import from "../pages/sales-management/Import";
 import Setup from "../pages/setup";
 import MeatType from "../pages/setup/MeatType";
 import PriceModeManagement from "../pages/setup/PriceModeManagement";
@@ -332,6 +333,10 @@ export const router = createBrowserRouter([
                 element: <ViewReturnSamplingForm />
               }
             ]
+          },
+          {
+            path: "import",
+            element: <Import />,
           },
         ],
       },

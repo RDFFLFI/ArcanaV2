@@ -111,6 +111,7 @@ function CommonTable({
   checkedArray = [],
   setCheckedArray,
   warning,
+  rowBgColor,
   booleanDisplayOptions = [],
   valueDisplayOptions = [],
   flexNone,
@@ -371,15 +372,19 @@ function CommonTable({
                   sx={{
                     cursor: highlightSelected && "pointer",
                     bgcolor:
-                      highlightSelected &&
-                      shallowEqual(selectedRowData, item) &&
-                      "#f3f3f3",
+                      (highlightSelected &&
+                        shallowEqual(selectedRowData, item) &&
+                        "#f3f3f3") ||
+                      rowBgColor?.(item),
                   }}
                 >
                   {warning && (
                     <TableCell>
                       {item[warning.key] === warning.value ? (
-                        <Tooltip title={warning.value} arrow>
+                        <Tooltip
+                          title={warning.message ?? String(warning.value)}
+                          arrow
+                        >
                           <PriorityHigh color="error" />
                         </Tooltip>
                       ) : null}

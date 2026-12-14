@@ -42,7 +42,8 @@ The `CommonTable` component is a reusable table component designed for displayin
 - **`checkboxSelection`** (`Boolean`): Whether to enable checkbox selection for rows.
 - **`checkedArray`** (`Array`): Array of indices representing selected rows.
 - **`setCheckedArray`** (`Function`): Function to set the selected rows.
-- **`warning`** (`Object`): Object specifying warning conditions (e.g., key and value to trigger a warning icon).
+- **`warning`** (`Object`): Object specifying warning conditions (e.g., key and value to trigger a warning icon). Optional `message` sets the icon's tooltip (defaults to the value).
+- **`rowBgColor`** (`Function`): `(item) => color | undefined`. Background color for a row (e.g., to highlight invalid rows).
 - **`booleanDisplayOptions`** (`Array`): Array of objects defining boolean display options.
 - **`valueDisplayOptions`** (`Array`): Array of objects defining value display options.
 - **`flexNone`** (`Boolean`): Whether to set the table container's flex property to "none".
