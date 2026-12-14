@@ -447,7 +447,7 @@ export const navigationData = [
     path: "/approval",
     name: "Approval",
     icon: "Approval",
-    // notifications: ["pendingClient", "pendingListingFee", "pendingExpenses", "pendingSpDiscount"],
+    notifications: ["pendingClient", "pendingListingFee", "pendingExpenses", "pendingSpDiscount", "pendingAddItem", "pendingEditClient", "pendingTransaction"],
     sub: [
       {
         id: 1,
@@ -495,10 +495,10 @@ export const navigationData = [
         path: "/approval/edit-client-approval",
         icon: "Inventory",
         description: "Approval and rejection of editing of client requests",
-        notifications: ["pendingEditItem"],
+        notifications: ["pendingEditClient"],
       },
       {
-        id: 6,
+        id: 7,
         name: "Sales Transaction Approval",
         path: "/approval/sales-transaction-approval",
         icon: "PointOfSale",

@@ -25,7 +25,7 @@ const territoryApi = api
       }),
 
       getTerritoryId: builder.query({
-        query: ({params, id}) => ({
+        query: ({ params, id }) => ({
           params: params,
           url: `/Territory/${id}`,
           method: "GET",
@@ -36,8 +36,8 @@ const territoryApi = api
       }),
 
       patchTerritory: builder.mutation({
-        query: ({ id, ...body }) => ({
-          url: `/Territory/${id}`,
+        query: (body) => ({
+          url: `/Territory/${body.distributionTypeId}`,
           method: "PATCH",
           body: body,
         }),
@@ -51,16 +51,16 @@ const territoryApi = api
         }),
         invalidatesTags: ["Territory"],
       }),
-      
+
     }),
   });
 
 export const {
-    useGetTerritoryIdQuery,
-    useGetTerritoryQuery,
-    useLazyGetTerritoryIdQuery,
-    useLazyGetTerritoryQuery,
-    usePatchTerritoryStatusMutation,
-    usePatchTerritoryMutation,
-    usePostTerritoryMutation,
+  useGetTerritoryIdQuery,
+  useGetTerritoryQuery,
+  useLazyGetTerritoryIdQuery,
+  useLazyGetTerritoryQuery,
+  usePatchTerritoryStatusMutation,
+  usePatchTerritoryMutation,
+  usePostTerritoryMutation,
 } = territoryApi;

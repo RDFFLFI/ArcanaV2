@@ -1,29 +1,27 @@
+import { yupResolver } from "@hookform/resolvers/yup";
+import { PinDrop } from "@mui/icons-material";
 import { Autocomplete, Box, TextField } from "@mui/material";
 import { useEffect, useState } from "react";
-import PageHeaderAdd from "../../components/PageHeaderAdd";
-import CommonTable from "../../components/CommonTable";
-import CommonDrawer from "../../components/CommonDrawer";
-import useDisclosure from "../../hooks/useDisclosure";
 import { Controller, useForm } from "react-hook-form";
-import { yupResolver } from "@hookform/resolvers/yup";
-import CommonTableSkeleton from "../../components/CommonTableSkeleton";
-import { clusterSchema, territorySchema } from "../../schema/schema";
 import { useSelector } from "react-redux";
+import CommonDrawer from "../../components/CommonDrawer";
+import CommonTable from "../../components/CommonTable";
+import CommonTableSkeleton from "../../components/CommonTableSkeleton";
+import ViewCDOModal from "../../components/modals/ViewCDOModal";
+import PageHeaderAdd from "../../components/PageHeaderAdd";
+import { useGetAllDistributionQuery } from "../../features/setup/api/distributionApi";
 import {
-  useGetTerritoryIdQuery,
   useGetTerritoryQuery,
   usePatchTerritoryMutation,
   usePatchTerritoryStatusMutation,
-  usePostTerritoryMutation,
+  usePostTerritoryMutation
 } from "../../features/setup/api/territoryApi";
-import ViewCDOModal from "../../components/modals/ViewCDOModal";
-import { PinDrop, Business } from "@mui/icons-material";
 import useConfirm from "../../hooks/useConfirm";
+import useDisclosure from "../../hooks/useDisclosure";
 import useSnackbar from "../../hooks/useSnackbar";
+import { territorySchema } from "../../schema/schema";
 import { handleCatchErrorMessage } from "../../utils/CustomFunctions";
 import SessionExpired from "../SessionExpired";
-import { useGetChargingQuery } from "../../features/user-management/api/oneChargingApi";
-import { useGetAllDistributionQuery } from "../../features/setup/api/distributionApi";
 function Teritory() {
   const [drawerMode, setDrawerMode] = useState("");
   const [status, setStatus] = useState(true);
@@ -87,7 +85,7 @@ function Teritory() {
       refetchOnMountOrArgChange: true,
     }
   );
-    const { data: distributionData, isFetching: chargingFetching } = useGetAllDistributionQuery()
+  const { data: distributionData, isFetching: chargingFetching } = useGetAllDistributionQuery()
 
   // const { data: chargingData, isFetching: chargingFetching } = useGetChargingQuery()
   const [putCluster, { isLoading: isUpdateLoading }] = usePatchTerritoryMutation();
@@ -103,7 +101,10 @@ function Teritory() {
           distributionTypeId: data?.distributionType.id
         }).unwrap();
       } else if (drawerMode === "edit") {
-        await putCluster(data).unwrap();
+        await putCluster({
+          name: data?.name,
+          distributionTypeId: data?.distributionType.id
+        }).unwrap();
       }
 
       onDrawerClose();
@@ -158,13 +159,13 @@ function Teritory() {
 
     Object.keys(editData).forEach((key) => {
       console.log(key === "distributionTypeId")
-      if(key === "distributionTypeId"){
+      if (key === "distributionTypeId") {
 
         const distri = distributionData?.distributionTypes?.find((item) => item.id === editData[key])
         console.log(distri)
         setValue("distributionType", distri)
-      }else{
-      setValue(key, editData[key]);
+      } else {
+        setValue(key, editData[key]);
       }
     });
   };

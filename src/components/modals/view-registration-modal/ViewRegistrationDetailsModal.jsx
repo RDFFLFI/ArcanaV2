@@ -495,8 +495,8 @@ function ViewRegistrationDetailsModal({ approval, clientStatus, module, ...props
             isLoading={isApproveLoading || isRequestApproveLoading}
             question
           >
-            Are you sure you want to approve{" "} {isHead ? isRegistrationApproval ? " " : " additional items for " : " item changes from "}
-            {selectedRowData?.clientName || "client"}
+            Are you sure you want to approve{" "} {isRegistrationApproval ? " " : isAddItemsApproval ? " additional items for " : " item changes from "}
+            {selectedRowData?.businessName || "client"}
             ?
           </CommonDialog>
 

@@ -14,7 +14,10 @@ const otherExpensesRegApi = api
         }),
         invalidatesTags: ["Expenses", "OtherExpensesById", "Notification"],
         transformResponse: (response) => response.value,
-        transformErrorResponse: (response) => response.value,
+        // transformErrorResponse: (response) => ({
+        //   ...response,
+        //   ...(response?.data?.value || {}),
+        // }),
       }),
 
       getAllExpenses: builder.query({
@@ -27,7 +30,7 @@ const otherExpensesRegApi = api
         transformResponse: (response) => response.value,
         transformErrorResponse: (response) => response.value,
       }),
-      
+
       putApproveExpenses: builder.mutation({
         query: ({ id }) => ({
           url: `/Expenses/ApproveExpense/${id}`,
@@ -37,7 +40,7 @@ const otherExpensesRegApi = api
       }),
 
       getOtherExpensesBalanceByClientId: builder.query({
-        query: ({...params}) => ({
+        query: ({ ...params }) => ({
           params: params,
           url: `/other-expenses-client`,
           method: "GET",

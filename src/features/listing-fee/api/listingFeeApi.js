@@ -30,7 +30,8 @@ const listingFeeApi = api
         transformResponse: (response) => response.value,
         transformErrorResponse: (response) => ({
           function: "postListingFee",
-          ...response.value,
+          ...response,
+          ...(response?.data?.value || {}),
         }),
       }),
 

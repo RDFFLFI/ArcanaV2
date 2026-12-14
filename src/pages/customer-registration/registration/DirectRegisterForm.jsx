@@ -68,6 +68,7 @@ import {
   setListingFeeForRegistration,
   setPriceModeId,
   setPriceModeItems,
+  setTax,
   setWholeTermsAndConditions,
   toggleFeesToStore
 } from "../../../features/registration/reducers/regularRegistrationSlice";
@@ -321,6 +322,8 @@ function DirectRegisterForm({
   const isHead = userDetails?.roleName === "Head";
   const isAdmin = userDetails?.roleName === "Admin";
 
+  const isCommercial = userDetails?.distributionType === "Commercial Distribution"
+
   const isApprovedEdit =
     editMode &&
     (isTDO || isHead || isAdmin) &&
@@ -330,10 +333,15 @@ function DirectRegisterForm({
     editMode &&
     (isTDO || isAdmin) &&
     clientStatus === "Under review";
+  // Admin, Head, and non-commercial TDO can edit everything up to Terms & Conditions
   const isAdminEdit =
     editMode &&
-    (isAdmin || isHead) &&
+    (isAdmin || isHead || (isTDO && !isCommercial)) &&
     (clientStatus === "Approved" || clientStatus === "Under review");
+
+  // Commercial TDO editing an Approved client can only edit the Price Mode
+  const isCommercialTDOApprovedEdit =
+    editMode && isTDO && isCommercial && clientStatus === "Approved";
 
   const showNextButton =
     // 1. New registration
@@ -354,14 +362,13 @@ function DirectRegisterForm({
     // New registration
     (!editMode && activeTab === "Costs and Fees") ||
 
+
     // Under Review edit, or Admin edit (Approved or Under review) submits at Terms & Conditions
     ((isUnderReviewEdit || isAdminEdit) &&
       activeTab === "Terms & Conditions") ||
 
     // TDO/Head Approved edit submits on Price Mode only (Admin excluded — handled above)
-    (isApprovedEdit &&
-      !(isAdmin || isHead) &&
-      activeTab === "Price Mode");
+    (isCommercialTDOApprovedEdit && activeTab === "Price Mode");
   //Constants
   const navigators = [
     {
@@ -512,7 +519,7 @@ function DirectRegisterForm({
         ...data,
         dateOfBirth: moment(data?.dateOfBirth).format("YYYY-MM-DD"),
         priceModeId: priceModeItems.priceModeId,
-        // isVATable: priceModeItems.isVATable,
+        isVATable: priceModeItems.isVATable,
         tdoId: data?.territory?.id,
         clientId: selectedRowData?.id,
         distriTypeId: data?.distriTypeId?.id
@@ -544,28 +551,35 @@ function DirectRegisterForm({
 
       const originalItems = originalItemsRef.current; // ← read from ref
 
-      const isExistingItem = (item) =>
-        originalItems?.some(
-          (data) =>
-            data.itemCode?.itemCode === item.itemCode?.itemCode
-        );
+      // items[].itemCode is an object; changedItems/removedItems[].itemCode is a string
+      const getItemCode = (item) =>
+        typeof item?.itemCode === "object" ? item?.itemCode?.itemCode : item?.itemCode;
 
+      const isExistingItem = (item) => {
+        const code = getItemCode(item);
+        return !!code && !!originalItems?.some(
+          (data) => data.itemCode?.itemCode === code
+        );
+      };
+
+      // New items: rows tagged `isNew` when added in the Price Mode tab
       const addedItems = priceModeItems.items
-        ?.filter((item) => !isExistingItem(item))
+        ?.filter((item) => item.isNew && item.itemCode)
         ?.map((item) => ({
           itemId: item.itemCode?.itemId,
           price: item.price,
         }));
 
+      // Price changes / removals only apply to original (existing) items
       const changedItems = priceModeItems.changedItems
-        ?.filter((item) => !isExistingItem(item))
+        ?.filter((item) => isExistingItem(item))
         ?.map((item) => ({
           itemId: item?.itemId,
           price: item.price,
         }));
 
       const removedItems = priceModeItems.removedItems
-        ?.filter((item) => !isExistingItem(item))
+        ?.filter((item) => isExistingItem(item))
         ?.map((item) => ({
           itemId: item.itemId,
         }));
@@ -596,7 +610,7 @@ function DirectRegisterForm({
           const payload = {
             clientId: selectedRowData?.id,
 
-            ...(isHead && (newDisc !== termsData?.fixedDiscount?.discountPercentage) && {
+            ...((isHead || (isTDO && !isCommercial)) && (newDisc !== termsData?.fixedDiscount?.discountPercentage) && {
               discount: termsData?.fixedDiscount?.discountPercentage !== newDisc ? (newDisc * 100) : null,
             }),
             ...(isTDO &&
@@ -604,24 +618,24 @@ function DirectRegisterForm({
               addItems: addedItems,
             }),
 
-            ...(isHead &&
+            ...((isHead || (isTDO && !isCommercial)) &&
               changedItems?.length > 0 && {
               changeItemPrices: changedItems,
             }),
 
-            ...(isHead &&
+            ...((isHead || (isTDO && !isCommercial)) &&
               removedItems?.length > 0 && {
               removeItems: removedItems,
             }),
 
-            ...(isHead &&
+            ...((isHead || (isTDO && !isCommercial)) &&
               Object.keys(changedClientInformation).length > 0 && {
               clientInformation: changedClientInformation,
             }),
 
-            ...(isHead && changedTerms),
+            ...((isHead || (isTDO && !isCommercial)) && changedTerms),
 
-            ...(isHead && {
+            ...((isHead || (isTDO && !isCommercial)) && {
               priceModeId: priceModeItems.priceModeId,
               isVATable: priceModeItems.isVATable,
             })
@@ -943,14 +957,14 @@ function DirectRegisterForm({
       >
         {navigators
           .filter((item) => {
-            if ((isAdmin || isHead) && editMode) {
+            if ((isAdmin || isHead || (isTDO && !isCommercial)) && editMode) {
               return item.label !== "Costs and Fees"
             }
             if ((isTDO) && clientStatus === "Under review" && editMode) {
               return item.label !== "Costs and Fees"
             }
 
-            else if ((isTDO) && clientStatus === "Approved" && editMode) {
+            else if (isCommercialTDOApprovedEdit) {
               return item.label === "Price Mode";
             }
 
@@ -1158,12 +1172,14 @@ function DirectRegisterForm({
       originalClientInfoRef.current = clientInfo;
       Object.entries(clientInfo).forEach(([key, value]) => setValue(key, value));
       dispatch(setPriceModeId(selectedRowData?.priceModeId));
-      // dispatch(setTax(selectedRowData?.isVATable));
-      dispatch(setPriceModeItems(selectedRowData?.clientItems?.map((item) => ({
+      dispatch(setTax(selectedRowData?.isVATable));
+      const loadedItems = selectedRowData?.clientItems?.map((item) => ({
         itemCode: productData?.items?.find((data) => data.itemCode === item.itemCode),
         itemDescription: item.itemDescription,
         price: item.price,
-      }))))
+      })) ?? [];
+      originalItemsRef.current = loadedItems; // ← snapshot of server items, survives Price Mode tab remounts
+      dispatch(setPriceModeItems(loadedItems))
       // setValue(
       //   "clusterId",
       //   clusterData?.cluster?.find(
@@ -1430,10 +1446,10 @@ function DirectRegisterForm({
 
   useEffect(() => {
     if (!open) return;
-    if ((isTDO) && clientStatus === "Approved" && editMode) {
+    if (isCommercialTDOApprovedEdit) {
       setActiveTab("Price Mode");
     }
-  }, [isTDO, open]);
+  }, [isCommercialTDOApprovedEdit, open]);
 
   useEffect(() => {
     if (
@@ -2075,9 +2091,11 @@ function DirectRegisterForm({
               </Box>
             )}
             {activeTab === "Price Mode" && (
-              <PriceMode clientStatus={clientStatus} editMode={editMode} onOriginalItemsReady={(items) => {
-                originalItemsRef.current = items; // ← store it silently
-              }} />
+              <PriceMode
+                clientStatus={clientStatus}
+                editMode={editMode}
+                originalItems={originalItemsRef.current ?? []}
+              />
             )}
 
             {activeTab === "Terms & Conditions" && (
@@ -2100,12 +2118,12 @@ function DirectRegisterForm({
 
             <Box
               className={
-                activeTab === "Personal Info" || ((isTDO) && clientStatus === "Approved" && editMode)
+                activeTab === "Personal Info" || isCommercialTDOApprovedEdit
                   ? "commonDrawer__actionsNoMarginBottom"
                   : "commonDrawer__actionsSpread"
               }
             >
-              {(activeTab !== "Personal Info" && !((isTDO) && clientStatus === "Approved" && editMode)) && (
+              {(activeTab !== "Personal Info" && !isCommercialTDOApprovedEdit) && (
                 <DangerButton onClick={handleBack}>Back</DangerButton>
               )}
 
@@ -2163,9 +2181,9 @@ function DirectRegisterForm({
         <span style={{ textTransform: "uppercase", fontWeight: "bold" }}>
           {watch("businessName") || "CLIENT"}
         </span>
-        {(isTDO && clientStatus !== "Under review")
+        {(isTDO && isCommercial && clientStatus !== "Under review")
           ? "'s items?"
-          : (isHead && clientStatus !== "Under review") ? " information?" : " as a regular customer?"}
+          : ((isHead || (isTDO && !isCommercial)) && clientStatus !== "Under review") ? " information?" : " as a regular customer?"}
       </CommonDialog>
 
       <CommonDialog
