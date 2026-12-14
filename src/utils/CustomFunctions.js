@@ -220,6 +220,14 @@ export const handleCatchErrorMessage = (error) => {
   console.log(error);
   if (error?.message) {
     return error?.message;
+  } else if (typeof error?.data === "string" && error.data) {
+    return error.data;
+  } else if (error?.data?.messages) {
+    return Array.isArray(error.data.messages)
+      ? error.data.messages.join(", ")
+      : error.data.messages;
+  } else if (error?.data?.message) {
+    return error?.data?.message;
   } else if (error?.data?.error?.message) {
     return error?.data?.error?.message;
   } else if (error?.error?.message) {

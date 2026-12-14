@@ -16,6 +16,7 @@ import { useGetAllOtherExpensesQuery } from "../../features/setup/api/otherExpen
 import useDisclosure from "../../hooks/useDisclosure";
 import useSnackbar from "../../hooks/useSnackbar";
 import { requestExpensesSchema } from "../../schema/schema";
+import { handleCatchErrorMessage } from "../../utils/CustomFunctions";
 import CommonDrawer from "../CommonDrawer";
 import ControlledAutocomplete from "../ControlledAutocomplete";
 import ErrorSnackbar from "../ErrorSnackbar";
@@ -111,10 +112,8 @@ function OtherExpensesDrawer({
   //Drawer Functions
   const onExpensesSubmit = async (data) => {
     try {
-      let response;
-
       if (editMode) {
-        response = await putUpdateExpenses({
+        await putUpdateExpenses({
           id: selectedRowData?.id,
           expenses: data.expenses.map((expense) => ({
             otherExpenseId: expense.otherExpenseId.id,
@@ -122,10 +121,9 @@ function OtherExpensesDrawer({
             amount: expense.amount,
             id: expense.id || 0,
           })),
-        });
-        setSnackbarMessage("Expense updated successfully");
+        }).unwrap();
       } else {
-        response = await postExpenses({
+        await postExpenses({
           clientId: data.clientId.id,
           expenses: data.expenses.map((expense) => ({
             otherExpenseId: expense.otherExpenseId.id,
@@ -133,10 +131,6 @@ function OtherExpensesDrawer({
             amount: expense.amount,
           })),
         }).unwrap();
-
-        setSnackbarMessage(
-          `Other Expenses ${editMode ? "updated" : "added"} successfully`
-        );
       }
 
       // if (editMode) {
@@ -156,19 +150,14 @@ function OtherExpensesDrawer({
       //   }).unwrap();
       // }
 
+      snackbar({
+        message: `Other Expenses ${editMode ? "updated" : "added"} successfully`,
+        variant: "success",
+      });
       handleDrawerClose();
-      onSuccessOpen();
     } catch (error) {
-      // if (error.function !== "sendMessage") {
-      //   snackbar({ message: handleCatchErrorMessage(error), variant: "error" });
-      // }
-
-      // snackbar({
-      //   message:
-      //     "Other expenses requested successfully but failed to send message to approver.",
-      //   variant: "warning",
-      // });
-      handleDrawerClose();
+      console.log(error);
+      snackbar({ message: handleCatchErrorMessage(error), variant: "error" });
     }
     onConfirmSubmitClose();
   };

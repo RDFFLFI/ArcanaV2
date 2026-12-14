@@ -18,7 +18,6 @@ const useUserForm = ({
   clusterData,
   chargingData,
   sedarData,
-  distributionType,
   onClose,
   open,
 }) => {
@@ -50,15 +49,8 @@ const useUserForm = ({
       userRoleId: { id, roleName },
       territoryId,
       charging,
-      distributionTypeId,
       ...restData
     } = data;
-
-    // Only Managers have a distribution type
-    const distributionPayload =
-      roleName === "Manager"
-        ? { distributionTypeId: distributionTypeId?.id }
-        : {};
 
     try {
       if (!editMode) {
@@ -67,7 +59,6 @@ const useUserForm = ({
           userRoleId: id,
           territoryId: territoryId?.id,
           chargingId: charging?.id,
-          ...distributionPayload,
           // charingCode: charging?.code,
           // chargingName: charging?.name
 
@@ -83,7 +74,6 @@ const useUserForm = ({
           userRoleId: id,
           territoryId: territoryId?.id,
           chargingId: charging?.id,
-          ...distributionPayload,
 
         }).unwrap();
         snackbar({
@@ -130,11 +120,6 @@ const useUserForm = ({
       );
       setValue("territoryId", selectedCluster);
 
-      const distributionId = selectedRowData.distributionTypeId
-      const selectedDistribution = distributionType.distributionTypes.find(
-        (item) => item.id === distributionId,
-      );
-      setValue("distributionTypeId", selectedDistribution);
 
       setValue("mobileNumber", selectedRowData.mobileNumber);
       const selectedCharging = chargingData.find((item) => item.code === selectedRowData.chargingCode);

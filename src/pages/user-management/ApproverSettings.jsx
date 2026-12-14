@@ -20,6 +20,7 @@ import CommonTableSkeleton from "../../components/CommonTableSkeleton";
 import ControlledAutocomplete from "../../components/ControlledAutocomplete";
 import PageHeaderAdd from "../../components/PageHeaderAdd";
 import SecondaryButton from "../../components/SecondaryButton";
+import { useGetAllDistributionQuery } from "../../features/setup/api/distributionApi";
 import { useGetTerritoryQuery } from "../../features/setup/api/territoryApi";
 import { useGetApproverModulesQuery, useLazyGetApproverModuleCandidatesQuery, useLazyGetApproversOfModuleQuery, useUpdateApproversOfExpensesMutation, useUpdateApproversOfModuleMutation } from "../../features/user-management/api/approverApi";
 import useDisclosure from "../../hooks/useDisclosure";
@@ -140,6 +141,12 @@ function Approver() {
     PageSize: 1000,
   })
 
+  const { data: distributionType, isLoading: isDistributionLoading } = useGetAllDistributionQuery({
+    isActive: true,
+    PageNumber: 1,
+    PageSize: 10000,
+  })
+
 
   const handleEditOpen = () => {
     onDrawerOpen();
@@ -179,6 +186,7 @@ function Approver() {
             approvers: (isClientEditApproval || isSalesTransactionApproval)
               ? values.approvers.map((item) => ({
                 userId: item.userId?.userId,
+                ...(isClientEditApproval && { distributionTypeId: item.distributionTypeId.id })
               }))
               : values.approversWithTerritory.map((item) => ({
                 userId: item.userId?.userId,
@@ -254,7 +262,8 @@ function Approver() {
 
   useEffect(() => {
     if (!isDrawerOpen || !moduleApprovers || !approverModule) return;
-
+    const existingHeads = arr(approverModule?.approvers?.heads ?? approverModule?.heads);
+    const existingManagers = arr(approverModule?.approvers?.managers ?? approverModule?.managers);
     const findIn = (list, userId) =>
       list.find((c) => String(c.userId ?? c.id) === String(userId)) || null;
 
@@ -266,11 +275,18 @@ function Approver() {
       ).values(),
     ];
 
+    const buildDistribution = (source) => [
+      ...new Map(
+        source
+          .filter((a) => a?.distributionTypeId != null)
+          .map((a) => [a.distributionTypeId, { id: a.distributionTypeId, name: a.distributionTypeName }])
+      ).values(),
+    ]
+
     console.log(headCandidates)
 
     if (isOtherExpenses) {
-      const existingHeads = arr(approverModule?.approvers?.heads ?? approverModule?.heads);
-      const existingManagers = arr(approverModule?.approvers?.managers ?? approverModule?.managers);
+
 
 
       const headRows = buildTerritories(headCandidates).map((territory) => {
@@ -306,12 +322,22 @@ function Approver() {
         ? headCandidates
         : managerCandidates;
 
+      console.log(candidateSource);
+
+
       const managerRows =
         existing.length > 0
-          ? existing.map((m) => ({
-            userId: findIn(candidateSource, m.userId ?? m.id),
-          }))
+          ? existing.map((m) => {
+            const distributionTypeId = distributionType?.distributionTypes.find((type) => type.id === m.distributionTypeId)
+            return {
+              userId: findIn(candidateSource, m.userId ?? m.id),
+              ...((isClientEditApproval && distributionTypeId) && { distributionTypeId: distributionTypeId })
+            }
+          })
           : [{ userId: null }];
+
+      console.log(managerRows, "Manager rows");
+
 
       setValue("approvers", managerRows, { shouldValidate: true });
       return;
@@ -387,7 +413,6 @@ function Approver() {
             // rowsPerPage={rowsPerPage}
             // setRowsPerPage={setRowsPerPage}
             count={approvalItem?.sub?.length}
-            isLo
             status={status}
             noPagination={true}
           />}
@@ -459,19 +484,19 @@ function Approver() {
                       } getOptionLabel={(option) => option?.fullname || option?.fullName || ""}
                       sx={{ flex: 1 }}
                       disableClearable
-                      getOptionDisabled={(option) => {
-                        // Registration: one approver may cover multiple territories
-                        if (isRegistrationApproval) return false;
+                      // getOptionDisabled={(option) => {
+                      //   // Registration: one approver may cover multiple territories
+                      //   if (isRegistrationApproval) return false;
 
-                        const approversWithTerritory = watch("approversWithTerritory");
+                      //   const approversWithTerritory = watch("approversWithTerritory");
 
 
-                        const checkApprover =
-                          approversWithTerritory?.some(
-                            (item) => item?.userId?.userId === option.userId
-                          )
-                        return checkApprover;
-                      }}
+                      //   const checkApprover =
+                      //     approversWithTerritory?.some(
+                      //       (item) => item?.userId?.userId === option.userId
+                      //     )
+                      //   return checkApprover;
+                      // }}
                       disabled={!watch("moduleName")}
                       loading={moduleApproversLoading}
                       isOptionEqualToValue={(option, value) =>
@@ -498,7 +523,7 @@ function Approver() {
                       disabled={!watch("moduleName")}
                       loading={isTerritoryFetching}
                       getOptionDisabled={(option) => {
-                        if (!isRegistrationApproval) return false;
+                        // if (!isRegistrationApproval) return false;
                         const rows = watch("approversWithTerritory") || [];
                         return rows.some(
                           (row, i) =>
@@ -543,20 +568,18 @@ function Approver() {
                   </Typography>
                 )}
 
-              {isRegistrationApproval && (
-                <Box>
-                  <SecondaryButton
-                    sx={{ width: "170px" }}
-                    onClick={() =>
-                      approverWithTerritoryAppend({ userId: null, territory: null })
-                    }
-                    disabled={!watch("moduleName")}
-                    endIcon={<Add />}
-                  >
-                    Add Approver
-                  </SecondaryButton>
-                </Box>
-              )}
+              <Box>
+                <SecondaryButton
+                  sx={{ width: "170px" }}
+                  onClick={() =>
+                    approverWithTerritoryAppend({ userId: null, territory: null })
+                  }
+                  disabled={!watch("moduleName")}
+                  endIcon={<Add />}
+                >
+                  Add Approver
+                </SecondaryButton>
+              </Box>
             </>)}
 
 
@@ -567,60 +590,92 @@ function Approver() {
               ref={parent}
             >
                 {approverFields.map((item, index) => (
-                  <Box
-                    key={item.id}
-                    sx={{
-                      display: "flex",
-                      gap: "10px",
-                      alignItems: "center",
-                      width: "100%",
-                    }}
-                  >
-                    <ControlledAutocomplete
-                      name={`approvers[${index}].userId`}
-                      control={control}
-                      options={
-                        isSalesTransactionApproval
-                          ? headCandidates
-                          : moduleApprovers?.approvers?.managers || moduleApprovers?.approvers || []
-                      } getOptionLabel={(option) => option?.fullname || option?.fullName || ""}
-                      // getOptionDisabled={(option) => {
-                      //   const approversWithLimit = watch("approversWithLimit");
-                      //   const approversWithLimitDigit = watch("approversWithLimitDigit");
-                      //   const approvers = watch("approvers");
+                  <>
 
-                      //   return (
-                      //     approversWithLimit?.some(
-                      //       (item) => item?.userId === option.userId
-                      //     ) ||
-                      //     approversWithLimitDigit?.some(
-                      //       (item) => item?.userId === option.userId
-                      //     ) ||
-                      //     approvers?.some(
-                      //       (item) => item?.userId === option.userId
-                      //     )
-                      //   );
-                      // }}
-                      sx={{ flex: 1 }}
-                      disableClearable
-                      disabled={!watch("moduleName")}
-                      loading={moduleApproversLoading}
-                      isOptionEqualToValue={(option, value) =>
-                        option.userId === value?.userId
-                      }
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          size="small"
-                          label="Approver Name"
-                          helperText={errors?.userId?.message}
-                          error={Boolean(errors?.userId)}
-                        />
-                      )}
-                    />
+                    <Box
+                      key={item.id}
+                      sx={{
+                        display: "flex",
+                        gap: "10px",
+                        alignItems: "center",
+                        width: "100%",
+                      }}
+                    >
+                      <ControlledAutocomplete
+                        name={`approvers[${index}].userId`}
+                        control={control}
+                        options={
+                          isSalesTransactionApproval
+                            ? headCandidates
+                            : moduleApprovers?.approvers?.managers || moduleApprovers?.approvers || []
+                        } getOptionLabel={(option) => option?.fullname || option?.fullName || ""}
+                        // getOptionDisabled={(option) => {
+
+                        //   const approvers = watch("approvers");
 
 
-                    {/* <IconButton
+                        //   const checkApprover =
+                        //     approvers?.some(
+                        //       (item) => item?.userId?.userId === option.userId
+                        //     )
+                        //   return checkApprover;
+                        // }}
+                        sx={{ flex: 1 }}
+                        disableClearable
+                        disabled={!watch("moduleName")}
+                        loading={moduleApproversLoading}
+                        isOptionEqualToValue={(option, value) =>
+                          option.userId === value?.userId
+                        }
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            size="small"
+                            label="Approver Name"
+                            helperText={errors?.userId?.message}
+                            error={Boolean(errors?.userId)}
+                          />
+                        )}
+                      />
+
+
+
+                      {isClientEditApproval && <ControlledAutocomplete
+                        name={`approvers[${index}].distributionTypeId`}
+                        control={control}
+                        options={distributionType?.distributionTypes || []}
+                        getOptionLabel={(option) => option.name || ""}
+                        sx={{ flex: 1 }}
+                        disableClearable
+                        disabled={!watch("moduleName")}
+                        loading={isDistributionLoading}
+                        getOptionDisabled={(option) => {
+                          const rows = watch("approvers") || [];
+                          return rows.some(
+                            (row, i) =>
+                              i !== index &&
+                              row?.distributionTypeId?.id != null &&
+                              String(row.distributionTypeId.id) === String(option.id)
+                          );
+                        }}
+                        isOptionEqualToValue={(option, value) =>
+                          String(option?.id) === String(value?.id)
+                        }
+                        renderInput={(params) => (
+                          <TextField
+                            {...params}
+                            size="small"
+                            label="Distribution Type"
+                            helperText={errors?.distributionTypeId?.message}
+                            error={errors?.distributionTypeId}
+                          />
+                        )}
+                      />}
+
+
+
+
+                      {/* <IconButton
                       sx={{ color: "error.main" }}
                       onClick={() => {
                         if (
@@ -634,8 +689,24 @@ function Approver() {
                     >
                       <RemoveCircleOutline sx={{ fontSize: "30px" }} />
                     </IconButton> */}
-                  </Box>
+                    </Box>
+
+                  </>
                 ))}
+                {isClientEditApproval && (
+                  <Box>
+                    <SecondaryButton
+                      sx={{ width: "170px" }}
+                      onClick={() =>
+                        approverAppend({ userId: null, distributionTypeId: null })
+                      }
+                      disabled={!watch("moduleName")}
+                      endIcon={<Add />}
+                    >
+                      Add Approver
+                    </SecondaryButton>
+                  </Box>
+                )}
               </Box></>
             }
 

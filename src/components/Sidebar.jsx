@@ -39,12 +39,13 @@ function Sidebar() {
   const { notifications, isNotificationFetching } = useContext(AppContext);
 
   const getNavItemNotificationCount = (navItem) => {
+    console.log(notifications);
     const permittedSub = navItem.sub?.filter(
       (sub) => permissions?.includes(sub.name) && sub.path
     ) || [];
 
     const keys = [
-      ...(navItem.notifications || []),
+      // ...(navItem.notifications || []),
       ...permittedSub.flatMap((s) => s.notifications || []),
     ];
 

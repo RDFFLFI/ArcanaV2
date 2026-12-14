@@ -17,6 +17,7 @@ import { useGetAllProductsQuery } from "../../features/setup/api/productsApi";
 import useDisclosure from "../../hooks/useDisclosure";
 import useSnackbar from "../../hooks/useSnackbar";
 import { requestListingFeeSchema } from "../../schema/schema";
+import { handleCatchErrorMessage } from "../../utils/CustomFunctions";
 import CommonDrawer from "../CommonDrawer";
 import ControlledAutocomplete from "../ControlledAutocomplete";
 import ErrorSnackbar from "../ErrorSnackbar";
@@ -136,15 +137,14 @@ function ListingFeeDrawer({
   //Drawer Functions
   const onListingFeeSubmit = async (data) => {
     if (hasDuplicateItemCodes(watch("listingItems"))) {
-      setSnackbarMessage("No duplicate items allowed");
-      onErrorOpen();
       onConfirmSubmitClose();
+      snackbar({ message: "No duplicate items allowed", variant: "error" });
       return;
     }
 
-    try {
-      let response;
+    let response;
 
+    try {
       if (editMode) {
         response = await putListingFee({
           // id: data.clientId.id,
@@ -159,7 +159,6 @@ function ListingFeeDrawer({
           })),
         }).unwrap();
         onListingFeeViewClose();
-        setSnackbarMessage("Listing Fee updated successfully");
       } else {
         response = await postListingFee({
           clientId: data.clientId.id,
@@ -170,45 +169,38 @@ function ListingFeeDrawer({
             unitCost: listingItem.unitCost,
           })),
         }).unwrap();
-
-        setSnackbarMessage(
-          `Listing Fee ${editMode ? "updated" : "added"} successfully`
-        );
       }
-      dispatch(setSelectedRow(response));
-
-      // if (editMode) {
-      //   listingFeeStatus === "Rejected" &&
-      //     (await sendMessage({
-      //       message: `Fresh morning ${
-      //         selectedRowData?.currentApprover || "approver"
-      //       }! You have a new listing fee approval.`,
-      //       mobile_number: `+63${selectedRowData?.currentApproverNumber}`,
-      //     }).unwrap());
-      // } else {
-      //   await sendMessage({
-      //     message: `Fresh morning ${
-      //       response?.approver || "approver"
-      //     }! You have a new listing fee approval.`,
-      //     mobile_number: `+63${response?.approverMobileNumber}`,
-      //   }).unwrap();
-      // }
-
-      handleDrawerClose();
-      onSuccessOpen();
     } catch (error) {
-      // if (error.function !== "sendMessage") {
-      //   snackbar({ message: handleCatchErrorMessage(error), variant: "error" });
-      // }
-
-      // snackbar({
-      //   message:
-      //     "Listing fee requested successfully but failed to send message to approver.",
-      //   variant: "warning",
-      // });
-      handleDrawerClose();
+      console.log(error);
+      onConfirmSubmitClose();
+      snackbar({ message: handleCatchErrorMessage(error), variant: "error" });
+      return;
     }
 
+    snackbar({
+      message: `Listing Fee ${editMode ? "updated" : "added"} successfully`,
+      variant: "success",
+    });
+    dispatch(setSelectedRow(response));
+
+    // if (editMode) {
+    //   listingFeeStatus === "Rejected" &&
+    //     (await sendMessage({
+    //       message: `Fresh morning ${
+    //         selectedRowData?.currentApprover || "approver"
+    //       }! You have a new listing fee approval.`,
+    //       mobile_number: `+63${selectedRowData?.currentApproverNumber}`,
+    //     }).unwrap());
+    // } else {
+    //   await sendMessage({
+    //     message: `Fresh morning ${
+    //       response?.approver || "approver"
+    //     }! You have a new listing fee approval.`,
+    //     mobile_number: `+63${response?.approverMobileNumber}`,
+    //   }).unwrap();
+    // }
+
+    handleDrawerClose();
     onConfirmSubmitClose();
   };
 

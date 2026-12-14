@@ -89,10 +89,8 @@ const ProductTable = ({ items, columns }) => {
 };
 
 const COLS = {
-  // standard: ["Item Code", "Description", "SRP", "Price", "Price Diff"],
-  // changed: ["Item Code", "Description", "SRP", "Price From", "Price To", "Price Diff"],
-  standard: ["Item Code", "Description", "Price"],
-  changed: ["Item Code", "Description", "Price From", "Price To"],
+  standard: ["Item Code", "Description", "SRP", "Price", "Price Diff"],
+  changed: ["Item Code", "Description", "SRP", "Price From", "Price To", "Price Diff"],
   removed: ["Item Code", "Description", "Price From"],
 };
 
@@ -146,8 +144,7 @@ function PriceModeTab() {
       ? selectedRowData?.addItems
       : selectedRowData?.clientItems
   );
-  // const changedItems = withSrp(selectedRowData?.changeItemPrices);
-  const changedItems = selectedRowData?.changeItemPrices
+  const changedItems = withSrp(selectedRowData?.changeItemPrices);
 
   console.log(selectedRowData);
   const removedItems = selectedRowData?.removeItems ?? [];

@@ -16,7 +16,7 @@ import {
     TextField,
     Typography
 } from "@mui/material";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { NumericFormat } from "react-number-format";
 
@@ -77,8 +77,9 @@ const ItemPriceDifference = ({ price, srp }) => {
     );
 };
 
-const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
-    const [originalItems, setOriginalItems] = useState()
+// originalItems: snapshot of the client's items as loaded from the server.
+// Owned by the parent so it survives this tab unmounting/remounting.
+const PriceMode = ({ clientStatus, editMode, originalItems = [] }) => {
     const dispatch = useDispatch();
     const snackbar = useSnackbar();
     const isRestoredRef = useRef(false); // ← prevent restore from triggering sync
@@ -91,8 +92,24 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
     );
     const userDetails = useSelector((state) => state.login.userDetails);
 
-    const editTDO = userDetails.roleName === "TDO" && clientStatus === "Approved" && editMode
-    const editHead = userDetails.roleName === "Head" && clientStatus === "Approved" && editMode
+    const isCommercial = userDetails?.distributionType === "Commercial Distribution"
+    // Non-commercial TDO edits prices like a Head
+    const canChangePrices = userDetails?.roleName === "Head" || (userDetails?.roleName === "TDO" && !isCommercial)
+    const isApprovedEdit = clientStatus === "Approved" && editMode
+    // Commercial TDO on an Approved client: can only add new items, existing items are locked
+    const editTDO = userDetails?.roleName === "TDO" && isCommercial && isApprovedEdit
+    const editHead = userDetails?.roleName === "Head" && isApprovedEdit
+    const editFull = canChangePrices && isApprovedEdit
+
+    // Rows added in this session are tagged `isNew` (persisted in Redux, so the tag
+    // survives tab switches). Only untagged rows that exist in the server snapshot
+    // are "original" and get tracked as changed/removed existing items.
+    const findOriginalItem = (itemCode) =>
+        itemCode ? originalItems?.find((o) => o.itemCode?.itemCode === itemCode) : undefined
+    const isOriginalRow = (row) =>
+        !!row && !row.isNew && !!findOriginalItem(row.itemCode?.itemCode)
+    const shouldTrackOriginal = (row) =>
+        canChangePrices && editMode && isOriginalRow(row)
 
     const { data: products } = useGetAllProductsQuery({
         PageSize: 1000,
@@ -135,30 +152,25 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
 
         if (items.length) {
             setValue("items", items);
-
-            if (!originalItems) {
-                setOriginalItems(items);
-                onOriginalItemsReady?.(items);
-            }
         }
 
         isRestoredRef.current = true; // always mark init as done, whether or not there was anything to restore
     }, []);
 
     console.log(watch())
-    // useEffect(() => {
-    //     if (!products?.items?.length) return;
+    useEffect(() => {
+        if (!products?.items?.length) return;
 
-    //     const currentItems = watch("items");
+        const currentItems = watch("items") ?? [];
 
-    //     currentItems.forEach((item, index) => {
-    //         const srp = products.items.find(
-    //             p => p.itemCode === item.itemCode?.itemCode
-    //         )?.latestSRP;
+        currentItems.forEach((item, index) => {
+            const srp = products.items.find(
+                p => p.itemCode === item.itemCode?.itemCode
+            )?.latestSRP;
 
-    //         setValue(`items.${index}.srp`, srp ?? 0);
-    //     });
-    // }, [products]);
+            setValue(`items.${index}.srp`, srp ?? 0);
+        });
+    }, [products]);
     // ✅ Sync form → Redux
     useEffect(() => {
         const subscription = watch((values) => {
@@ -194,6 +206,7 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
             itemCode: null,
             itemDescription: "",
             price: "",
+            isNew: true, // ← marks the row as added in this session, not an original item
         });
     };
 
@@ -422,12 +435,7 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                                 option?.itemCode === value?.itemCode
                             }
                             disabled={
-                                originalItems?.some(
-                                    (item, itemIndex) =>
-                                        item.itemCode?.itemCode ===
-                                        watchItems?.[index]?.itemCode?.itemCode &&
-                                        itemIndex === index
-                                ) && (editTDO || editHead)
+                                isOriginalRow(watchItems?.[index]) && (editTDO || editFull)
                             }
                             onChange={(_, value) => {
                                 setValue(
@@ -478,7 +486,8 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                             )}
                         />
 
-                        {/* <Controller
+                        {/* SRP */}
+                        <Controller
                             control={control}
                             name={`items.${index}.srp`}
                             render={({ field: { onChange, onBlur, value, ref } }) => (
@@ -500,7 +509,7 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                                     helperText={errors?.items?.[index]?.srp?.message || ""}
                                 />
                             )}
-                        /> */}
+                        />
 
                         {/* PRICE */}
                         <Controller
@@ -515,12 +524,14 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                                     onBlur={onBlur}
                                     inputRef={ref}
                                     onValueChange={(values) => {
-                                        if (userDetails?.roleName === "Head") {
+                                        const row = watchItems?.[index]; // ← use watchItems, not item (stale closure)
+                                        const currentCode = row?.itemCode?.itemCode;
+                                        if (shouldTrackOriginal(row)) {
                                             dispatch(setPriceModeItemPrice({
-                                                itemCode: watchItems?.[index]?.itemCode?.itemCode, // ← use watchItems, not item (stale closure)
+                                                itemCode: currentCode,
                                                 itemId: watchItems?.[index]?.itemCode?.itemId,
                                                 newPrice: values.floatValue,
-                                                originalPrice: originalItems?.find(o => o.itemCode?.itemCode === item.itemCode?.itemCode)?.price
+                                                originalPrice: findOriginalItem(currentCode)?.price
                                             }));
                                         }
                                         onChange(values.floatValue ?? "");
@@ -529,12 +540,7 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                                     thousandSeparator
                                     decimalScale={2}
                                     disabled={
-                                        editTDO &&
-                                        originalItems?.some(
-                                            (item, itemIndex) =>
-                                                item.itemCode?.itemCode ===
-                                                watchItems?.[index]?.itemCode?.itemCode
-                                        )
+                                        editTDO && isOriginalRow(watchItems?.[index])
                                     } fixedDecimalScale
                                     prefix="₱ "
                                     sx={{ width: 170 }}
@@ -545,18 +551,20 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                         />
 
                         {/* PRICE VS SRP DIFFERENCE */}
-                        {/* <ItemPriceDifference
+                        <ItemPriceDifference
                             price={watchItems?.[index]?.price}
                             srp={watchItems?.[index]?.srp}
-                        /> */}
+                        />
 
                         {/* REMOVE */}
                         <IconButton
                             color="error"
                             onClick={() => {
-                                if (userDetails?.roleName === "Head") {
+                                const row = watchItems?.[index]; // ← use watchItems
+                                const currentCode = row?.itemCode?.itemCode;
+                                if (shouldTrackOriginal(row)) {
                                     dispatch(removePriceModeItem({
-                                        itemCode: watchItems?.[index]?.itemCode?.itemCode, // ← use watchItems
+                                        itemCode: currentCode,
                                         itemId: watchItems?.[index]?.itemCode?.itemId,
                                         price: watchItems?.[index]?.price,
                                     }));
@@ -566,12 +574,7 @@ const PriceMode = ({ clientStatus, editMode, onOriginalItemsReady }) => {
                             }}
                             disabled={
                                 // fields.length === 1 ||  // ← combine both conditions
-                                (originalItems?.some(
-                                    (originalItem, itemIndex) =>
-                                        originalItem.itemCode?.itemCode ===
-                                        watchItems?.[index]?.itemCode?.itemCode &&
-                                        itemIndex === index
-                                ) && editTDO)
+                                (isOriginalRow(watchItems?.[index]) && editTDO)
                             }
                         >
                             <RemoveCircleOutline />
